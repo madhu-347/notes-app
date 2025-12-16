@@ -39,6 +39,7 @@ export default function NotesGrid({
 }) {
   return (
     <motion.div
+      key={notes.map(n => n.id).join("-")}
       variants={containerVariants}
       initial="hidden"
       animate="visible"
