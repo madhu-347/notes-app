@@ -12,8 +12,8 @@ import EmptyState from "@/components/EmptyState";
 import NoteEditorModal from "@/components/NoteEditorModal";
 import { Note } from "@/types/note";
 import { useSyncQueue } from "@/hooks/useSyncQueue";
-
-import {Plus , PencilLine, Pencil, SquarePen} from "lucide-react";
+import ConfirmDeleteModal from "@/components/ConfirmDeleteModal";
+import {Plus , PencilLine, Pencil, SquarePen , Trash2} from "lucide-react";
 import { toast } from "sonner";
 
 
@@ -32,6 +32,8 @@ export default function HomePage() {
   // modal state
   const [editingNote, setEditingNote] = useState<Note | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [noteToDelete, setNoteToDelete] = useState<Note | null>(null);
+
   //const { queue } = useSyncQueue();
   const pendingCount = notes.filter(
     n => n.syncStatus === "pending"
@@ -45,39 +47,47 @@ export default function HomePage() {
 
   // derived view state
   const visibleNotes = useMemo(() => {
-    let result = [...notes];
+  let result = notes;
 
-    // search
-    if (query.trim()) {
-      const q = query.toLowerCase();
-      result = result.filter(
-        n =>
-          n.title.toLowerCase().includes(q) ||
-          n.content.toLowerCase().includes(q)
-      );
+  // Search
+  if (query.trim()) {
+    const q = query.toLowerCase();
+    result = result.filter(
+      n =>
+        n.title.toLowerCase().includes(q) ||
+        n.content.toLowerCase().includes(q)
+    );
+  }
+
+  // Filters
+  if (filter === "pinned") {
+    result = result.filter(n => n.pinned);
+  }
+
+  if (filter === "recent") {
+    const cutoff = Date.now() - 24 * 60 * 60 * 1000;
+    result = result.filter(
+      n => new Date(n.updatedAt).getTime() >= cutoff
+    );
+  }
+
+  // SORT BY DATE
+  return result.toSorted((a, b) => {
+    // 1. Pinned notes always first
+    if (a.pinned !== b.pinned) {
+      return a.pinned ? -1 : 1;
     }
 
-    // filters
-    if (filter === "pinned") {
-      result = result.filter(n => n.pinned);
-    }
+    // 2. Then sort by updated time
+    const aTime = new Date(a.updatedAt).getTime();
+    const bTime = new Date(b.updatedAt).getTime();
 
-    if (filter === "recent") {
-      const cutoff = Date.now() - 24 * 60 * 60 * 1000;
-      result = result.filter(
-        n => new Date(n.updatedAt).getTime() >= cutoff
-      );
-    }
+    return sort === "newest"
+      ? bTime - aTime
+      : aTime - bTime;
+  });
+}, [notes, query, filter, sort]);
 
-    // sorting
-    result.sort((a, b) => {
-      const aTime = new Date(a.updatedAt).getTime();
-      const bTime = new Date(b.updatedAt).getTime();
-      return sort === "newest" ? bTime - aTime : aTime - bTime;
-    });
-
-    return result;
-  }, [notes, query, filter, sort]);
 
   return (
     <PageContainer>
@@ -118,7 +128,10 @@ export default function HomePage() {
             setEditingNote(note);
             setIsModalOpen(true);
           }}
-          onDelete={deleteNote}
+          onDelete={id => {
+            const target = notes.find(n => n.id === id);
+            if (target) setNoteToDelete(target);
+          }}
           onPin={togglePin}
         />
       )}
@@ -138,6 +151,19 @@ export default function HomePage() {
           }
         }}
       />
+
+      <ConfirmDeleteModal
+          open={!!noteToDelete}
+          title="Delete note?"
+          description="Are you sure you want to delete this note? This action cannot be undone."
+          onCancel={() => setNoteToDelete(null)}
+          onConfirm={() => {
+            if (!noteToDelete) return;
+            deleteNote(noteToDelete.id);
+            toast.error("Note deleted", { icon: <Trash2 className="w-5 h-5 text-black"/> });
+            setNoteToDelete(null);
+          }}
+        />
       <SyncStatusBar pendingCount={pendingCount} />
     </PageContainer>
   );

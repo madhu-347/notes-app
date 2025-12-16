@@ -69,7 +69,6 @@ export default function NoteCard({
           onClick={e => {
             e.stopPropagation();
             onDelete();
-            toast.error("Note deleted", { icon: <Trash2 className="w-5 h-5 text-black"/> });
           }}
           className="absolute right-3 bottom-3 rounded-full bg-black px-2 py-2 text-xs hover:bg-black/80"
         >
